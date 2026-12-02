@@ -1,6 +1,7 @@
 using Fcg.Catalog.Api.Application.Games;
 using Fcg.Catalog.Api.Application.Library;
 using Fcg.Catalog.Api.Application.Orders;
+using Fcg.Catalog.Api.Application.Reviews;
 
 namespace Fcg.Catalog.Api.Application;
 
@@ -15,6 +16,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<ProcessPaymentResultHandler>();
         services.AddScoped<OrderQueries>();
         services.AddScoped<LibraryQueries>();
+        services.AddScoped<ReviewService>();
 
         return services;
     }

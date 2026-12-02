@@ -1,6 +1,8 @@
 using System.Text.Json.Serialization;
 using Fcg.Catalog.Api.Domain.Common;
+using Fcg.Catalog.Api.Infrastructure.Caching;
 using Fcg.Catalog.Api.Infrastructure.Messaging;
+using Fcg.Catalog.Api.Infrastructure.NoSql;
 using Fcg.Catalog.Api.Infrastructure.Observability;
 using Fcg.Catalog.Api.Infrastructure.Persistence;
 using Fcg.Catalog.Api.Infrastructure.Security;
@@ -17,6 +19,8 @@ public static class InfrastructureServiceCollectionExtensions
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
         AddPersistence(services, configuration);
+        services.AddNoSqlPersistence(configuration); // Fase 3: MongoDB (avaliações)
+        services.AddDistributedCaching(configuration); // Fase 3: Redis (cache-aside)
         AddMessaging(services, configuration);
         services.AddObservability(configuration);
         services.AddJwtValidation(configuration);
