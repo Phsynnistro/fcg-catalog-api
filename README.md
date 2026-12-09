@@ -13,6 +13,8 @@ Microsserviço de **catálogo e compras** da FIAP Cloud Games: CRUD de jogos, **
 - Receber a requisição de compra ("adicionar um jogo à biblioteca") e publicar `OrderPlacedEvent` (UserId, GameId, Price + OrderId para correlação).
 - Consumir `PaymentProcessedEvent`: se aprovado, adicionar o jogo à biblioteca; se recusado, registrar o motivo.
 - Expor o status do pedido e a biblioteca do usuário.
+- **Fase 3:** avaliações de jogos em **MongoDB** (só quem tem o jogo na biblioteca avalia), cache distribuído
+  **Redis** (cache-aside) nas leituras públicas e métricas no formato **Prometheus** em `/metrics`.
 
 ## Endpoints
 
@@ -27,6 +29,11 @@ Microsserviço de **catálogo e compras** da FIAP Cloud Games: CRUD de jogos, **
 | `GET` | `/api/orders/{id}` | Dono ou Admin | Status do pedido (`Pending`/`Approved`/`Rejected`) |
 | `GET` | `/api/orders` | Autenticado | Meus pedidos |
 | `GET` | `/api/library` | Autenticado | Minha biblioteca |
+| `GET` | `/api/games/{gameId}/reviews?page=&pageSize=` | Anônimo | Avaliações do jogo, mais recentes primeiro (MongoDB) |
+| `GET` | `/api/games/{gameId}/reviews/summary` | Anônimo | Média e distribuição das notas (agregação MongoDB + cache Redis) |
+| `PUT` | `/api/games/{gameId}/reviews/me` | Autenticado + jogo na biblioteca | Cria (201) ou substitui (200) a **sua** avaliação |
+| `DELETE` | `/api/games/{gameId}/reviews/me` | Autenticado | Remove a sua avaliação → 204 |
+| `GET` | `/metrics` | Interno (Prometheus) | Métricas OpenTelemetry no formato Prometheus (fora do gateway) |
 
 Todos os serviços expõem `/health/live` (liveness), `/health/ready` (readiness) e `/health` (diagnóstico em JSON).
 Erros seguem **Problem Details (RFC 9457)** com `traceId`.
@@ -67,6 +74,13 @@ Configuração .NET via variáveis de ambiente: `__` (dois underscores) equivale
 | `Messaging__ConcurrentMessageLimit` | `8` | ConfigMap | Processamento concorrente por réplica (bulkhead). |
 | `Seed__SampleGames` | `true` | ConfigMap | Popula o catálogo com 6 jogos de exemplo (um acima do limite de aprovação). |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | `http://jaeger:4317` | ConfigMap | Coletor OTLP (Jaeger). Ausente ⇒ tracing não é exportado. |
+| `ConnectionStrings__Mongo` | `mongodb://fcg_catalog:••••@catalog-mongo:27017/fcg_catalog` | **Secret** | MongoDB exclusivo do serviço (usuário de aplicação com `readWrite` só em `fcg_catalog`). |
+| `Mongo__Database` | `fcg_catalog` | ConfigMap | Banco lógico das avaliações. |
+| `Mongo__ReviewsCollection` | `game_reviews` | ConfigMap | Coleção das avaliações. |
+| `ConnectionStrings__Redis` | `catalog-redis:6379,password=••••` | **Secret** | Redis do cache distribuído (sintaxe StackExchange.Redis). |
+| `Cache__GameTtlSeconds` | `300` | ConfigMap | TTL do detalhe do jogo em cache. |
+| `Cache__GameListTtlSeconds` | `60` | ConfigMap | TTL das páginas da listagem em cache. |
+| `Cache__ReviewSummaryTtlSeconds` | `120` | ConfigMap | TTL do resumo das avaliações em cache. |
 
 Valores sensíveis (**Secret**) nunca entram no `appsettings.json`. O `appsettings.Development.json` contém valores
 **apenas de desenvolvimento local**.
